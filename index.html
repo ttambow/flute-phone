@@ -1,8 +1,60 @@
 <!doctype html>
+<!--
+  phone.flutes.nz (GitHub Pages repo ttambow/flute-phone). Shows the app full screen in a frame, and shows
+  system notifications for it: browsers block notification permission inside a cross-origin frame, so the app
+  sends them here over postMessage. The protocol is described in src/systemNotify.ts.
+-->
 <html><head><meta charset="utf-8"><title>Flute Phone</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="https://ttphone-3605.twil.io/favicon.ico">
 <style>html,body{margin:0;height:100%}iframe{position:fixed;inset:0;width:100%;height:100%;border:0}</style>
 </head><body>
 <iframe src="https://ttphone-3605.twil.io/"
         allow="microphone; camera; autoplay; display-capture; clipboard-read; clipboard-write; fullscreen"></iframe>
+<script>
+(function () {
+  var APP = 'https://ttphone-3605.twil.io';
+  var SOURCE = 'flute-phone';
+  var frame = document.querySelector('iframe');
+
+  function send(message) {
+    message.source = SOURCE;
+    frame.contentWindow.postMessage(message, APP);
+  }
+  function permission() {
+    return 'Notification' in window ? Notification.permission : 'unsupported';
+  }
+  function status() {
+    send({ type: 'status', permission: permission() });
+  }
+
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (e.origin !== APP || e.source !== frame.contentWindow || !d || d.source !== SOURCE) return;
+
+    if (d.type === 'hello') {
+      status();
+    } else if (d.type === 'request-permission') {
+      if (permission() !== 'default') return status();
+      Promise.resolve(Notification.requestPermission()).then(status, status);
+    } else if (d.type === 'notify' && permission() === 'granted') {
+      try {
+        var n = new Notification(String(d.title || 'Flute Phone').slice(0, 200), {
+          body: d.body ? String(d.body).slice(0, 500) : undefined,
+          tag: d.tag ? String(d.tag).slice(0, 100) : undefined,
+          requireInteraction: !!d.requireInteraction,
+          icon: APP + '/logo192.png'
+        });
+        n.onclick = function () {
+          window.focus();
+          n.close();
+          send({ type: 'clicked', id: d.id });
+        };
+      } catch (err) {
+        // Android Chrome only allows notifications from a service worker.
+      }
+    }
+  });
+})();
+</script>
 </body></html>
