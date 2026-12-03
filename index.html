@@ -3,10 +3,16 @@
   phone.flutes.nz (GitHub Pages repo ttambow/flute-phone). Shows the app full screen in a frame, and shows
   system notifications for it: browsers block notification permission inside a cross-origin frame, so the app
   sends them here over postMessage. The protocol is described in src/systemNotify.ts.
+  Also registers sw.js (a copy of public/sw.js) for push notifications when the app is closed, and links
+  manifest.webmanifest so phones can add it to the home screen (needed for push on iPhone).
+  The repo holds: index.html (this file), sw.js, manifest.webmanifest, CNAME.
 -->
 <html><head><meta charset="utf-8"><title>Flute Phone</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#000000">
 <link rel="icon" href="https://ttphone-3605.twil.io/favicon.ico">
+<link rel="apple-touch-icon" href="https://ttphone-3605.twil.io/logo192.png">
+<link rel="manifest" href="/manifest.webmanifest">
 <style>html,body{margin:0;height:100%}iframe{position:fixed;inset:0;width:100%;height:100%;border:0}</style>
 </head><body>
 <iframe src="https://ttphone-3605.twil.io/"
@@ -16,6 +22,9 @@
   var APP = 'https://ttphone-3605.twil.io';
   var SOURCE = 'flute-phone';
   var frame = document.querySelector('iframe');
+  var canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  var worker = canPush ? navigator.serviceWorker.register('/sw.js').then(function () { return navigator.serviceWorker.ready; }) : null;
+  if (worker) worker.catch(function () { canPush = false; });
 
   function send(message) {
     message.source = SOURCE;
@@ -25,7 +34,21 @@
     return 'Notification' in window ? Notification.permission : 'unsupported';
   }
   function status() {
-    send({ type: 'status', permission: permission() });
+    send({ type: 'status', permission: permission(), push: canPush });
+  }
+  function keyBytes(base64url) {
+    var s = atob(String(base64url).replace(/-/g, '+').replace(/_/g, '/'));
+    var out = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+  // Push requests: answer with { type: 'push', id, subscription } or { type: 'push', id, error }.
+  function pushReply(id, work) {
+    if (!worker) return send({ type: 'push', id: id, error: 'This browser can’t receive push notifications.' });
+    worker.then(work).then(
+      function (sub) { send({ type: 'push', id: id, subscription: sub ? sub.toJSON() : null }); },
+      function (err) { send({ type: 'push', id: id, error: String((err && err.message) || err) }); }
+    );
   }
 
   window.addEventListener('message', function (e) {
@@ -37,6 +60,20 @@
     } else if (d.type === 'request-permission') {
       if (permission() !== 'default') return status();
       Promise.resolve(Notification.requestPermission()).then(status, status);
+    } else if (d.type === 'push-get') {
+      pushReply(d.id, function (reg) { return reg.pushManager.getSubscription(); });
+    } else if (d.type === 'push-subscribe') {
+      pushReply(d.id, function (reg) {
+        return reg.pushManager.getSubscription().then(function (sub) {
+          return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(d.key) });
+        });
+      });
+    } else if (d.type === 'push-unsubscribe') {
+      pushReply(d.id, function (reg) {
+        return reg.pushManager.getSubscription().then(function (sub) {
+          return sub ? sub.unsubscribe().then(function () { return null; }) : null;
+        });
+      });
     } else if (d.type === 'notify' && permission() === 'granted') {
       try {
         var n = new Notification(String(d.title || 'Flute Phone').slice(0, 200), {
@@ -52,6 +89,13 @@
         };
       } catch (err) {
         // Android Chrome only allows notifications from a service worker.
+        if (worker) worker.then(function (reg) {
+          return reg.showNotification(String(d.title || 'Flute Phone').slice(0, 200), {
+            body: d.body ? String(d.body).slice(0, 500) : undefined,
+            tag: d.tag ? String(d.tag).slice(0, 100) : undefined,
+            icon: APP + '/logo192.png'
+          });
+        }).catch(function () {});
       }
     }
   });

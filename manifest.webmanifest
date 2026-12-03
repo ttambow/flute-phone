@@ -1,0 +1,13 @@
+{
+  "name": "Flute Phone",
+  "short_name": "Flute Phone",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#000000",
+  "background_color": "#ffffff",
+  "icons": [
+    { "src": "https://ttphone-3605.twil.io/logo192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "https://ttphone-3605.twil.io/logo512.png", "type": "image/png", "sizes": "512x512" }
+  ]
+}
