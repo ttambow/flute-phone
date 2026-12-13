@@ -5,7 +5,8 @@
   sends them here over postMessage. The protocol is described in src/systemNotify.ts.
   Also registers sw.js (a copy of public/sw.js) for push notifications when the app is closed, and links
   manifest.webmanifest so phones can add it to the home screen (needed for push on iPhone).
-  The repo holds: index.html (this file), sw.js, manifest.webmanifest, CNAME.
+  This is a template: `bun run deploy` (scripts/pages.ts) fills in the %…% values and publishes it, with
+  sw.js, manifest.webmanifest and CNAME, to the Pages repo. Don't edit the published copy.
 -->
 <html><head><meta charset="utf-8"><title>Flute Phone</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">

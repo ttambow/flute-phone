@@ -2,11 +2,13 @@
  * Flute Phone service worker: shows push notifications (missed calls, voicemails, texts) when Flute Phone
  * isn't open. Sent by the server (serverless/functions/lib/push.private.js).
  *
- * Served from two places, which must stay the same file:
- *   https://phone.flutes.nz/sw.js           (GitHub Pages repo ttambow/flute-phone; registered by wrapper/index.html)
- *   https://ttphone-3605.twil.io/sw.js      (this file, public/sw.js; registered when the app is opened directly)
+ * Served from two places:
+ *   https://<app>.twil.io/sw.js     this file, registered when the app is opened directly
+ *   https://<WEB_DOMAIN>/sw.js      a copy published by `bun run deploy` (scripts/pages.ts), registered by
+ *                                   wrapper/index.html. The copy has the line below set to the app's address.
  */
-const ICON = 'https://ttphone-3605.twil.io/logo192.png';
+const APP_ORIGIN = "https://ttphone-3605.twil.io";
+const ICON = `${APP_ORIGIN}/logo192.png`;
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
